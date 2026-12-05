@@ -1,0 +1,20 @@
+{
+  "name": "stock-alpha-terminal-india",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stock Intelligence prototype for Indian equities (NSE/BSE) using FastAPI and Yahoo Finance market data",
+  "scripts": {
+    "start": "python -m uvicorn backend.server:app --reload --port 8000",
+    "test": "python -m unittest discover -s tests -p \"test_*.py\""
+  },
+  "keywords": [
+    "indian-equities",
+    "nse",
+    "bse",
+    "fastapi",
+    "technical-analysis",
+    "yfinance"
+  ],
+  "author": "Meet Unadakat",
+  "license": "MIT"
+}
