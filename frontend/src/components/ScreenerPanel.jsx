@@ -77,12 +77,12 @@ export default function ScreenerPanel({ onSelectTicker }) {
             aria-label="Screener tickers"
             value={tickersInput}
             onChange={(e) => setTickersInput(e.target.value)}
-            className="flex-1 min-w-[220px] rounded-lg border border-white/15 bg-[#0b0b12] px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400"
+            className="flex-1 min-w-55 rounded-lg border border-white/15 bg-[#0b0b12] px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-emerald-400"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-linear-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
           >
             <Filter className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{loading ? 'Scanning...' : 'Run Screener'}</span>
@@ -195,7 +195,7 @@ export default function ScreenerPanel({ onSelectTicker }) {
             </thead>
             <tbody className="divide-y divide-white/5">
               {results.map((r) => (
-                <tr key={r.ticker} className="hover:bg-white/[0.02]">
+                <tr key={r.ticker} className="hover:bg-white/2">
                   <td className="py-2.5 pr-4">
                     <button
                       type="button"

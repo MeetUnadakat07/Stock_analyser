@@ -61,7 +61,7 @@ export default function InsightsTabsPanel({
               aria-selected={isActive}
               onClick={() => onSelectTab(tab.id)}
               className={`relative px-4 py-3 text-xs font-semibold whitespace-nowrap transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-400 cursor-pointer ${
-                isActive ? 'text-white bg-white/[0.03]' : 'text-slate-400 hover:text-white hover:bg-white/[0.02]'
+                isActive ? 'text-white bg-white/3' : 'text-slate-400 hover:text-white hover:bg-white/2'
               }`}
             >
               <span>{tab.label}</span>

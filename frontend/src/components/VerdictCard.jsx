@@ -40,7 +40,7 @@ export default function VerdictCard({ data, loading }) {
   return (
     <section
       aria-label="Grounded Insight and Setup Summary"
-      className={`rounded-2xl border ${tone.borderClass} bg-gradient-to-br from-[#141420] to-[#101c16] p-6 shadow-xl`}
+      className={`rounded-2xl border ${tone.borderClass} bg-linear-to-br from-[#141420] to-[#101c16] p-6 shadow-xl`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 className="text-lg sm:text-xl font-black tracking-tight text-white">

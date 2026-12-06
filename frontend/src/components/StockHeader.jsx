@@ -34,7 +34,7 @@ export default function StockHeader({
       <div className="flex items-center gap-4">
         <div
           aria-hidden="true"
-          className="h-12 w-12 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-400 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg shadow-amber-500/25 shrink-0"
+          className="h-12 w-12 rounded-xl bg-linear-to-br from-amber-400 to-emerald-400 flex items-center justify-center font-black text-xl text-slate-950 shadow-lg shadow-amber-500/25 shrink-0"
         >
           ₹α
         </div>

@@ -59,7 +59,7 @@ export default function ComparisonView({ initialTickers = ['RELIANCE', 'TCS', 'I
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-linear-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
         >
           <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{loading ? 'Comparing...' : 'Compare Stocks'}</span>
@@ -95,7 +95,7 @@ export default function ComparisonView({ initialTickers = ['RELIANCE', 'TCS', 'I
             </thead>
             <tbody className="divide-y divide-white/5">
               {items.map((r) => (
-                <tr key={r.ticker} className="hover:bg-white/[0.02]">
+                <tr key={r.ticker} className="hover:bg-white/2">
                   <td className="py-2.5 pr-4">
                     <button
                       type="button"

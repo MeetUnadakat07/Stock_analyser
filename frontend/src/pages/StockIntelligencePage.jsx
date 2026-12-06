@@ -123,7 +123,7 @@ Note: Educational reference levels only. Not investment advice.`;
   const authKey = currentUser?.id || 'demo_user_101';
 
   return (
-    <div className="max-w-[1400px] mx-auto px-3 sm:px-5 py-5 flex flex-col gap-5">
+    <div className="max-w-350 mx-auto px-3 sm:px-5 py-5 flex flex-col gap-5">
       {/* Visible Educational Disclaimer */}
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-3">
         <span>

@@ -197,7 +197,7 @@ export default function PortfolioPanel({ onSelectTicker, authKey }) {
               </thead>
               <tbody className="divide-y divide-white/5">
                 {holdings.map((h) => (
-                  <tr key={h.id} className="hover:bg-white/[0.02]">
+                  <tr key={h.id} className="hover:bg-white/2">
                     <td className="py-2.5 pr-4">
                       <button
                         type="button"

@@ -179,7 +179,7 @@ export default function CandlestickChart({ data, loading }) {
       <div
         ref={containerRef}
         data-testid="lightweight-candlestick-container"
-        className="w-full h-[380px] rounded-xl overflow-hidden border border-white/10 bg-[#0b0b12]"
+        className="w-full h-95 rounded-xl overflow-hidden border border-white/10 bg-[#0b0b12]"
       />
     </section>
   );

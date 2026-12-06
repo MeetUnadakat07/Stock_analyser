@@ -63,7 +63,7 @@ export default function FundamentalsTable({ data, loading }) {
             {rows.map(([label, val, meta, role]) => {
               const src = meta?.source && meta.source !== 'unavailable' ? meta.source : 'unavailable';
               return (
-                <tr key={label} className="hover:bg-white/[0.02]">
+                <tr key={label} className="hover:bg-white/2">
                   <td className="py-2.5 pr-4 font-semibold text-white">{label}</td>
                   <td className="py-2.5 pr-4 font-mono text-slate-200">
                     {val && val !== 'Data unavailable' ? val : <UnavailableValue />}
@@ -132,7 +132,7 @@ export default function FundamentalsTable({ data, loading }) {
           <tbody className="divide-y divide-white/5">
             {peerRows.length ? (
               peerRows.map((p) => (
-                <tr key={p.symbol} className="hover:bg-white/[0.02]">
+                <tr key={p.symbol} className="hover:bg-white/2">
                   <td className="py-2 pr-4">
                     <strong className="text-white">{p.symbol}</strong>{' '}
                     <span className="text-[11px] text-slate-400">{p.company_name}</span>

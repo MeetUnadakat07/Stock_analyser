@@ -110,7 +110,7 @@ export default function AuthModal({ mode = 'login', onClose, onSuccess, onSwitch
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 py-2.5 text-sm font-extrabold text-slate-950 hover:brightness-105 disabled:opacity-60 cursor-pointer"
+            className="w-full rounded-xl bg-linear-to-r from-amber-400 to-emerald-400 py-2.5 text-sm font-extrabold text-slate-950 hover:brightness-105 disabled:opacity-60 cursor-pointer"
           >
             {submitting ? 'Please wait...' : isSignup ? 'Register' : 'Sign In'}
           </button>

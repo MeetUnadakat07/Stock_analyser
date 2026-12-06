@@ -58,7 +58,7 @@ export default function BacktestPanel({ backtest, statusLabel, loading, error, o
             type="button"
             disabled={loading}
             onClick={handleRun}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:brightness-105 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-300 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-linear-to-r from-amber-400 to-emerald-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:brightness-105 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-300 transition cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{loading ? 'Running Backtest...' : 'Run Backtest'}</span>

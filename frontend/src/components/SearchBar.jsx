@@ -7,7 +7,6 @@ export const QUICK_TICKERS = [
   'HDFCBANK',
   'TCS',
   'INFY',
-  'TATAMOTORS',
   'HAL',
   'DIXON',
   'ITC',
@@ -66,7 +65,7 @@ export default function SearchBar({
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-300 transition cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-amber-400 to-emerald-400 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-105 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-300 transition cursor-pointer whitespace-nowrap"
         >
           <Zap className="w-4 h-4" aria-hidden="true" />
           <span>{loading ? 'Analyzing...' : 'Analyze Stock'}</span>

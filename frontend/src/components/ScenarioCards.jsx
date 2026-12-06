@@ -16,7 +16,7 @@ export default function ScenarioCards({ volatilityRanges, loading }) {
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4">
+    <div className="rounded-xl border border-dashed border-white/10 bg-white/2 p-4">
       <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-3">
         {volatilityRanges.horizon_days}-Day Volatility Ranges (Annualized Vol:{' '}
         {volatilityRanges.annualized_volatility_pct}% · 1σ Move: ±
