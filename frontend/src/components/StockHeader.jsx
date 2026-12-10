@@ -57,6 +57,11 @@ export default function StockHeader({
             <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs text-slate-300">
               {data.symbol} · NSE / BSE
             </span>
+            {data.resolution_note && (
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                {data.resolution_note}
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
             {data.company_name || data.ticker}

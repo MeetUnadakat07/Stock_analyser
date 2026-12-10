@@ -159,8 +159,9 @@ flowchart LR
     SVC --> DB[("SQLAlchemy<br/>SQLite / PostgreSQL")]
     SVC --> PROV["Providers"]
     PROV --> YF["Yahoo Finance"]
-    PROV --> UP["Upstox (optional)"]
-    PROV --> NSE["Official NSE files (optional)"]
+    PROV --> DAL["DalalOS REST API (optional)"]
+    PROV --> UP["Upstox (optional fallback)"]
+    PROV --> NSE["Official NSE files (optional fallback)"]
     INS -.-> GROQ["Groq LLM (optional)"]
     API -->|"serves frontend/dist at /terminal"| U
 ```
@@ -191,8 +192,9 @@ Stock_analyser/
 │   │   └── groq_explainer.py  # Grounded LLM explanation + numeric validator
 │   ├── providers/
 │   │   ├── base.py            # Provider interfaces + per-field snapshot metadata
+│   │   ├── dalalos_provider.py # DalalOS REST API client, shareholding/pledge/ROCE/PCR/delivery
 │   │   ├── yfinance_provider.py
-│   │   └── indian_feeds.py    # Upstox & official NSE file providers
+│   │   └── indian_feeds.py    # Composite providers, Upstox & official NSE file fallbacks
 │   ├── infra/
 │   │   ├── cache.py           # TTLCache + optional RedisCache
 │   │   ├── resilience.py      # Backoff retries + token-bucket rate limiter
@@ -404,7 +406,10 @@ All configuration is via environment variables (loaded from `.env` by `python-do
 | `REDIS_URL` | *(empty → in-memory TTL cache)* | e.g. `redis://localhost:6379/0`. |
 | `GROQ_API_KEY` | *(empty)* | Enables the grounded AI explanation. Without it, a deterministic template summary is used. |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model identifier. |
-| `UPSTOX_ACCESS_TOKEN` | *(empty)* | Daily Upstox OAuth token — enables Put-Call Ratio data. |
+| `DALALOS_API_KEY` | *(empty)* | DalalOS REST API Bearer key — populates promoter holding/pledge, ROCE %, industry peers, PCR, and delivery % (server-side only; subject to DalalOS plan & exchange redistribution limits). |
+| `DALALOS_REQUESTS_PER_MIN` | `8` | DalalOS client token-bucket rate limit (Free plan allows 10 req/min; waits up to 30s instead of dropping). |
+| `DALALOS_MAX_CONCURRENCY` | `2` | Maximum concurrent outbound requests to DalalOS (Free plan allows 2 concurrent). |
+| `UPSTOX_ACCESS_TOKEN` | *(empty)* | Daily Upstox OAuth token — fallback Put-Call Ratio source. |
 | `UPSTOX_INSTRUMENT_MAP_JSON` | *(empty)* | JSON map of symbol → Upstox instrument key, e.g. `{"RELIANCE":"NSE_EQ\|INE002A01018"}`. |
 | `OFFICIAL_FEED_DIR` | *(empty)* | Directory of official NSE files (shareholding / delivery data; also checked for the Nifty 500 list). |
 | `VITE_API_PROXY_TARGET` | `http://localhost:8000` | *(Frontend dev only)* where Vite proxies `/api`. |
@@ -504,7 +509,7 @@ The composite score is a weighted blend of four pillars. All weights below are d
 | Pillar | Weight | Factors (weight inside pillar) |
 |---|---|---|
 | **Technical** | 35% | EMA200 position (35%) · EMA50 position (25%) · RSI (25%) · MACD (15%) |
-| **Fundamental** | 30% | ROE (30%) · Debt/Equity (30%) · P/E (25%) · Promoter pledge (15%) |
+| **Fundamental** | 30% | ROE (20%) · ROCE (20%) · Debt/Equity (25%) · P/E (20%) · Promoter pledge (15%) |
 | **Sentiment & Flows** | 20% | Put-Call Ratio (50%) · Delivery % (50%) |
 | **Risk / Reward** | 15% | Reference-level risk-reward ratio (100%) |
 
@@ -540,9 +545,10 @@ The backtester (`backend/backtest/engine.py`) is designed to avoid common pitfal
 |---|---|---|
 | Daily OHLCV prices | Yahoo Finance (`yfinance`) | — |
 | Fundamentals (ROE, D/E, P/E, etc.) | Yahoo Finance | — |
+| ROCE % & Industry Peers | Unavailable unless configured | **DalalOS** (`DALALOS_API_KEY`) or Nifty 500 CSV + Yahoo fallback |
 | India VIX | Yahoo Finance | — |
-| Put-Call Ratio | Unavailable unless configured | **Upstox** (`UPSTOX_ACCESS_TOKEN`) |
-| Promoter pledge, delivery % | Unavailable unless configured | **Official NSE files** (`OFFICIAL_FEED_DIR`) |
+| Put-Call Ratio | Unavailable unless configured | **DalalOS** (`DALALOS_API_KEY`) or **Upstox** (`UPSTOX_ACCESS_TOKEN`) |
+| Promoter holding, pledge, delivery % | Unavailable unless configured | **DalalOS** (`DALALOS_API_KEY`) or **Official NSE files** (`OFFICIAL_FEED_DIR`). *Note: DalalOS exchange-derived delivery % carries redistribution restrictions and is marked unavailable when flagged `withheld` or `not_for_redistribution`.* |
 | Nifty 500 constituents | Bundled CSV | `OFFICIAL_FEED_DIR` override |
 
 Every field carries **provenance metadata** — `source`, `as_of`, `status` (`ok` · `unavailable` · `unconfigured` · `restricted` · `error`), `cached`, and an explanatory `note` — so you always know where a number came from and how fresh it is. Yahoo Finance data is unofficial, may be delayed, and may occasionally be incomplete or rate-limited.
@@ -606,7 +612,7 @@ Found a vulnerability? Please **do not** open a public issue — contact the mai
 | Frontend shows network errors on `localhost:5173` | Backend isn't running or is on a different port. Start it on `8000` or set `VITE_API_PROXY_TARGET`. |
 | `http://localhost:8000/` shows JSON saying the frontend build wasn't found | Run `cd frontend && npm run build`, or use the dev server at `:5173`. |
 | Blank page at `/terminal/` | The bundle is built with base `/terminal/` — open the URL **with** the trailing path, not `/`. |
-| "Data unavailable" on PCR / delivery % / promoter pledge | Expected unless you configure Upstox or official NSE files. See [Data Sources](#-data-sources--provenance). |
+| "Data unavailable" on PCR / delivery % / promoter pledge / ROCE | Expected unless you configure `DALALOS_API_KEY`, Upstox, or official NSE files (or if DalalOS withholds exchange redistribution fields). See [Data Sources](#-data-sources--provenance). |
 | "Data unavailable" or errors for a ticker | Check the NSE symbol (use `M&M`, not `M and M`). Yahoo Finance may be rate-limiting or lacking data — retry later. |
 | Login stops working after restarting the backend | No `JWT_SECRET_KEY` set in dev, so a new ephemeral secret is generated each start. Set a fixed one in `.env`. |
 | `pip` can't build `psycopg` | Use the bundled binary wheel (`psycopg[binary]` is already in `requirements.txt`) and upgrade pip: `python -m pip install -U pip`. |

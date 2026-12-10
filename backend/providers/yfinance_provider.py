@@ -341,7 +341,7 @@ class YFinanceFundamentalsProvider(FundamentalsProvider):
                 source="unavailable",
                 status="unavailable",
                 cached=False,
-                note="ROCE is not reliably exposed by Yahoo Finance; proxy disabled.",
+                note="ROCE is not reliably exposed by Yahoo Finance; provided by DalalOS when DALALOS_API_KEY is set.",
             ),
             "free_cash_flow": _snap(raw_fcf),
             "market_cap": _snap(raw_mcap),
@@ -354,7 +354,7 @@ class YFinanceFundamentalsProvider(FundamentalsProvider):
                 source="unavailable",
                 status="unconfigured",
                 cached=False,
-                note="Yahoo heldPercentInsiders is inaccurate for NSE promoter groups; requires SEBI Reg-31 source.",
+                note="Yahoo heldPercentInsiders is inaccurate for NSE promoter groups; provided by DalalOS when DALALOS_API_KEY is set.",
             ),
             "promoter_pledge_pct": FieldSnapshot(
                 value=None,
@@ -362,7 +362,7 @@ class YFinanceFundamentalsProvider(FundamentalsProvider):
                 source="unavailable",
                 status="unconfigured",
                 cached=False,
-                note="Promoter pledge % is not exposed by Yahoo Finance.",
+                note="Promoter pledge % is not exposed by Yahoo Finance; provided by DalalOS when DALALOS_API_KEY is set.",
             ),
         }
 

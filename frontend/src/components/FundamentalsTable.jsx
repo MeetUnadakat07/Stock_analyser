@@ -22,14 +22,14 @@ export default function FundamentalsTable({ data, loading }) {
   const rel = peers.relative || {};
 
   const rows = [
-    ['Trailing P/E Ratio', formatMetric(fund.pe_ratio, 'x'), asOfMap.pe_ratio, fund.pe_ratio !== null ? 'Included (25% of Fundamental)' : 'Excluded'],
+    ['Trailing P/E Ratio', formatMetric(fund.pe_ratio, 'x'), asOfMap.pe_ratio, fund.pe_ratio !== null ? 'Included (20% of Fundamental)' : 'Excluded'],
     ['Forward P/E', formatMetric(fund.forward_pe, 'x'), asOfMap.forward_pe, 'Informational'],
     ['P/B Ratio', formatMetric(fund.pb_ratio, 'x'), asOfMap.pb_ratio, 'Informational'],
     ['PEG Ratio', formatMetric(fund.peg_ratio), asOfMap.peg_ratio, 'Informational'],
-    ['ROE % (Return on Equity)', formatMetric(fund.roe_pct, '%'), asOfMap.roe_pct, fund.roe_pct !== null ? 'Included (30% of Fundamental)' : 'Excluded'],
-    ['ROCE %', formatMetric(fund.roce_pct, '%'), asOfMap.roce_pct, 'Excluded (no proxy)'],
-    ['Debt / Equity Ratio', formatMetric(fund.debt_to_equity, 'x'), asOfMap.debt_to_equity, fund.debt_to_equity !== null ? 'Included (30% of Fundamental)' : 'Excluded'],
-    ['Promoter Holding %', formatMetric(fund.promoter_holding_pct, '%'), asOfMap.promoter_holding_pct, 'Informational (Reg-31)'],
+    ['ROE % (Return on Equity)', formatMetric(fund.roe_pct, '%'), asOfMap.roe_pct, fund.roe_pct !== null ? 'Included (20% of Fundamental)' : 'Excluded'],
+    ['ROCE %', formatMetric(fund.roce_pct, '%'), asOfMap.roce_pct, fund.roce_pct !== null ? 'Included (20% of Fundamental)' : 'Excluded'],
+    ['Debt / Equity Ratio', formatMetric(fund.debt_to_equity, 'x'), asOfMap.debt_to_equity, fund.debt_to_equity !== null ? 'Included (25% of Fundamental)' : 'Excluded'],
+    ['Promoter Holding %', formatMetric(fund.promoter_holding_pct, '%'), asOfMap.promoter_holding_pct, 'Informational (BSE/SEBI Reg-31)'],
     ['Promoter Pledge %', formatMetric(fund.promoter_pledge_pct, '%'), asOfMap.promoter_pledge_pct, fund.promoter_pledge_pct !== null ? 'Included (15% of Fundamental)' : 'Excluded'],
     ['Annual Free Cash Flow', fund.free_cash_flow_display || null, asOfMap.free_cash_flow, 'Informational'],
     ['Market Capitalization', fund.market_cap_display || null, asOfMap.market_cap, 'Informational'],
@@ -61,7 +61,13 @@ export default function FundamentalsTable({ data, loading }) {
           </thead>
           <tbody className="divide-y divide-white/5">
             {rows.map(([label, val, meta, role]) => {
-              const src = meta?.source && meta.source !== 'unavailable' ? meta.source : 'unavailable';
+              const isOk = meta?.status === 'ok';
+              const src =
+                meta?.source && meta.source !== 'unavailable'
+                  ? meta.source
+                  : meta?.status === 'unconfigured'
+                  ? 'unconfigured'
+                  : 'unavailable';
               return (
                 <tr key={label} className="hover:bg-white/2">
                   <td className="py-2.5 pr-4 font-semibold text-white">{label}</td>
@@ -74,7 +80,7 @@ export default function FundamentalsTable({ data, loading }) {
                   <td className="py-2.5 text-slate-300">
                     <span
                       className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold mr-1.5 ${
-                        src !== 'unavailable'
+                        isOk && src !== 'unavailable'
                           ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                           : 'bg-white/5 text-slate-400 border-white/10'
                       }`}
@@ -94,7 +100,9 @@ export default function FundamentalsTable({ data, loading }) {
       <div className="glass-card p-5 overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 className="text-sm font-bold text-white">
-            Sector / Peer Comparison (Nifty 500 Industry Peers)
+            {peers.source === 'dalalos'
+              ? 'Sector / Peer Comparison (DalalOS Peers)'
+              : 'Sector / Peer Comparison (Nifty 500 Industry Peers)'}
           </h3>
           <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
             {peers.industry || 'UNAVAILABLE'}
@@ -114,7 +122,7 @@ export default function FundamentalsTable({ data, loading }) {
               } · ROCE Peer Median: ${
                 med.roce_pct !== null && med.roce_pct !== undefined
                   ? `${med.roce_pct}%`
-                  : 'Data unavailable (proxy disabled)'
+                  : 'Data unavailable'
               }`
             : peers.note || 'No matching industry peer data available.'}
         </p>

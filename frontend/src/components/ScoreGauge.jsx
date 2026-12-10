@@ -243,10 +243,10 @@ export default function ScoreGauge({ data, loading }) {
           <SubGauge
             title="Fundamental Ratios"
             score={scores.fundamental}
-            badgeText="YAHOO + REG-31"
+            badgeText="DALALOS + YAHOO"
             accentColor="#00ff88"
             pillClass="bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-            detail="ROE %, Debt/Equity, P/E & Promoter Pledge when available."
+            detail="ROE %, ROCE %, Debt/Equity, P/E & Promoter Pledge when available."
           />
           <SubGauge
             title="Sentiment & Flows"
@@ -258,7 +258,7 @@ export default function ScoreGauge({ data, loading }) {
                 ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                 : 'bg-white/5 text-slate-400 border-white/10'
             }
-            detail="PCR (Upstox API) & NSE Delivery % (official feed). India VIX tracked separately."
+            detail="PCR & NSE Delivery % (DalalOS / Upstox / official feed). India VIX tracked separately."
           />
         </div>
       </div>

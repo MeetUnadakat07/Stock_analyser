@@ -348,7 +348,7 @@ class OfficialNseFileProvider:
 
 
 class CompositeFundamentalsProvider(FundamentalsProvider):
-    """Combines primary Yahoo fundamentals with pluggable SEBI/NSE shareholding provider."""
+    """Combines Yahoo fundamentals with DalalOS (priority) and local SEBI Reg-31 file fallback."""
 
     provider_name = "composite_fundamentals"
 
@@ -356,25 +356,55 @@ class CompositeFundamentalsProvider(FundamentalsProvider):
         self,
         primary: FundamentalsProvider,
         shareholding_provider: Optional[OfficialNseFileProvider] = None,
+        dalalos_provider: Optional[FundamentalsProvider] = None,
     ):
         self.primary = primary
         self.shareholding_provider = shareholding_provider or OfficialNseFileProvider()
+        self.dalalos_provider = dalalos_provider
 
-    def fetch_fundamentals(self, symbol: str) -> FundamentalsResult:
+    def fetch_fundamentals(self, symbol: str, include_dalalos: bool = True) -> FundamentalsResult:
         res = self.primary.fetch_fundamentals(symbol)
+
+        dal_fields: Dict[str, FieldSnapshot] = {}
+        if include_dalalos and self.dalalos_provider is not None:
+            dal_res = self.dalalos_provider.fetch_fundamentals(symbol)
+            dal_fields = dal_res.fields
+            if not res.company_name and dal_res.company_name:
+                res.company_name = dal_res.company_name
+            if not res.sector and dal_res.sector:
+                res.sector = dal_res.sector
+            res.source_notes.extend(dal_res.source_notes)
+
         shp = self.shareholding_provider.get_shareholding(symbol)
-        res.fields.update(shp)
-        if any(s.status == "ok" for s in shp.values()):
-            res.source_notes.append("Shareholding/pledge loaded from official Reg-31 file feed.")
+
+        # Priority for DalalOS-covered fundamental fields: DalalOS -> OfficialNseFileProvider -> unavailable/unconfigured
+        for field_key in ("roce_pct", "promoter_holding_pct", "promoter_pledge_pct"):
+            dal_snap = dal_fields.get(field_key)
+            file_snap = shp.get(field_key)
+            if dal_snap is not None and dal_snap.status == "ok":
+                res.fields[field_key] = dal_snap
+            elif file_snap is not None and file_snap.status == "ok":
+                res.fields[field_key] = file_snap
+            elif dal_snap is not None:
+                res.fields[field_key] = dal_snap
+            elif file_snap is not None:
+                res.fields[field_key] = file_snap
+
+        if any(res.fields[k].status == "ok" for k in ("promoter_holding_pct", "promoter_pledge_pct") if k in res.fields):
+            src_used = next(
+                (res.fields[k].source for k in ("promoter_holding_pct", "promoter_pledge_pct") if k in res.fields and res.fields[k].status == "ok"),
+                "official_feed",
+            )
+            res.source_notes.append(f"Shareholding/pledge loaded from {src_used}.")
         else:
             res.source_notes.append(
-                "Promoter holding/pledge unavailable (NSE/BSE scraping disabled per Terms; supply OFFICIAL_FEED_DIR/shareholding.json)."
+                "Promoter holding/pledge unavailable (set DALALOS_API_KEY or supply OFFICIAL_FEED_DIR/shareholding.json)."
             )
         return res
 
 
 class CompositeDerivativesProvider(DerivativesProvider):
-    """Combines India VIX (^INDIAVIX), Upstox PCR, and NSE MTO delivery % providers."""
+    """Combines India VIX (^INDIAVIX), DalalOS (priority) and Upstox/NSE MTO file fallbacks."""
 
     provider_name = "composite_derivatives"
 
@@ -383,10 +413,12 @@ class CompositeDerivativesProvider(DerivativesProvider):
         vix_provider: DerivativesProvider,
         pcr_provider: Optional[DerivativesProvider] = None,
         delivery_provider: Optional[OfficialNseFileProvider] = None,
+        dalalos_provider: Optional[DerivativesProvider] = None,
     ):
         self.vix_provider = vix_provider
         self.pcr_provider = pcr_provider or UpstoxDerivativesProvider()
         self.delivery_provider = delivery_provider or OfficialNseFileProvider()
+        self.dalalos_provider = dalalos_provider
 
     def fetch_derivatives_and_flows(self, symbol: str) -> DerivativesResult:
         fields: Dict[str, FieldSnapshot] = {}
@@ -396,12 +428,39 @@ class CompositeDerivativesProvider(DerivativesProvider):
         fields.update(vix_res.fields)
         notes.extend(vix_res.source_notes)
 
-        pcr_res = self.pcr_provider.fetch_derivatives_and_flows(symbol)
-        fields.update(pcr_res.fields)
-        notes.extend(pcr_res.source_notes)
+        dal_fields: Dict[str, FieldSnapshot] = {}
+        if self.dalalos_provider is not None:
+            dal_res = self.dalalos_provider.fetch_derivatives_and_flows(symbol)
+            dal_fields = dal_res.fields
+            notes.extend(dal_res.source_notes)
 
-        fields["delivery_pct"] = self.delivery_provider.get_delivery_pct(symbol)
-        if fields["delivery_pct"].status != "ok":
-            notes.append("Delivery % unavailable (NSE scraping disabled per Terms).")
+        # Priority for PCR: DalalOS -> Upstox -> unconfigured/unavailable
+        dal_pcr = dal_fields.get("pcr")
+        if dal_pcr is not None and dal_pcr.status == "ok":
+            fields["pcr"] = dal_pcr
+        else:
+            pcr_res = self.pcr_provider.fetch_derivatives_and_flows(symbol)
+            upstox_pcr = pcr_res.fields.get("pcr")
+            notes.extend(pcr_res.source_notes)
+            if upstox_pcr is not None and upstox_pcr.status == "ok":
+                fields["pcr"] = upstox_pcr
+            elif dal_pcr is not None:
+                fields["pcr"] = dal_pcr
+            elif upstox_pcr is not None:
+                fields["pcr"] = upstox_pcr
+
+        # Priority for Delivery %: DalalOS (unless withheld/unavailable) -> OfficialNseFileProvider
+        dal_deliv = dal_fields.get("delivery_pct")
+        if dal_deliv is not None and dal_deliv.status == "ok":
+            fields["delivery_pct"] = dal_deliv
+        else:
+            file_deliv = self.delivery_provider.get_delivery_pct(symbol)
+            if file_deliv.status == "ok":
+                fields["delivery_pct"] = file_deliv
+            elif dal_deliv is not None:
+                fields["delivery_pct"] = dal_deliv
+            else:
+                fields["delivery_pct"] = file_deliv
+                notes.append("Delivery % unavailable (NSE scraping disabled per Terms).")
 
         return DerivativesResult(fields=fields, source_notes=notes)

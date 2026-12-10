@@ -58,6 +58,13 @@ class AppSettings:
         self.database_url: str = os.getenv("DATABASE_URL", "").strip()
         self.redis_url: str = os.getenv("REDIS_URL", "").strip()
         self.groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+        self.dalalos_api_key: str = os.getenv("DALALOS_API_KEY", "").strip()
+        self.dalalos_requests_per_min: float = float(
+            os.getenv("DALALOS_REQUESTS_PER_MIN", "8") or 8
+        )
+        self.dalalos_max_concurrency: int = max(
+            1, int(os.getenv("DALALOS_MAX_CONCURRENCY", "2") or 2)
+        )
 
 
 settings = AppSettings()

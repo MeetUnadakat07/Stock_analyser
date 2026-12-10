@@ -95,3 +95,13 @@ def test_structured_json_log_formatter():
     assert parsed["request_id"] == "req123"
     assert parsed["status_code"] == 200
     assert parsed["duration_ms"] == 4.25
+
+
+def test_dalalos_api_key_never_exposed_in_public_endpoints(monkeypatch):
+    monkeypatch.setenv("DALALOS_API_KEY", "isk_live_super_secret_should_never_leak")
+    client = TestClient(app)
+    for endpoint in ("/api/health", "/api/methodology"):
+        resp = client.get(endpoint)
+        assert resp.status_code == 200
+        assert "isk_live_super_secret_should_never_leak" not in resp.text
+        assert "DALALOS_API_KEY" in resp.text if endpoint == "/api/methodology" else True

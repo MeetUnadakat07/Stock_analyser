@@ -621,6 +621,7 @@ def compute_quant_scores(
     macd_hist: Optional[float] = None,
     pe: Optional[float] = None,
     roe: Optional[float] = None,
+    roce: Optional[float] = None,
     debt_to_equity: Optional[float] = None,
     promoter_pledge: Optional[float] = None,
     pcr: Optional[float] = None,
@@ -676,6 +677,7 @@ def compute_quant_scores(
     # 2. Fundamental Factors
     fund_factors: Dict[str, Optional[float]] = {
         "roe": None,
+        "roce_pct": None,
         "debt_to_equity": None,
         "pe": None,
         "promoter_pledge": None,
@@ -693,6 +695,20 @@ def compute_quant_scores(
             fund_factors["roe"] = t["weak_score"]
     else:
         missing_factors.append("roe")
+
+    if _is_valid_number(roce):
+        roce_v = float(roce)
+        t = FACTOR_THRESHOLDS["roce_pct"]
+        if roce_v >= t["high_cutoff"]:
+            fund_factors["roce_pct"] = t["high_score"]
+        elif roce_v >= t["mid_cutoff"]:
+            fund_factors["roce_pct"] = t["mid_score"]
+        elif roce_v >= t["low_cutoff"]:
+            fund_factors["roce_pct"] = t["low_score"]
+        else:
+            fund_factors["roce_pct"] = t["weak_score"]
+    else:
+        missing_factors.append("roce_pct")
 
     if _is_valid_number(debt_to_equity):
         de_v = float(debt_to_equity)
@@ -863,6 +879,7 @@ def compute_quant_scores(
         ("rsi", "RSI (14-Period)", "technical", rsi, tech_factors["rsi"], TECHNICAL_FACTOR_WEIGHTS["rsi"]),
         ("macd", "MACD Histogram", "technical", macd_hist, tech_factors["macd"], TECHNICAL_FACTOR_WEIGHTS["macd"]),
         ("roe", "Return on Equity (ROE %)", "fundamental", roe, fund_factors["roe"], FUNDAMENTAL_FACTOR_WEIGHTS["roe"]),
+        ("roce_pct", "Return on Capital Employed (ROCE %)", "fundamental", roce, fund_factors["roce_pct"], FUNDAMENTAL_FACTOR_WEIGHTS["roce_pct"]),
         ("debt_to_equity", "Debt / Equity", "fundamental", debt_to_equity, fund_factors["debt_to_equity"], FUNDAMENTAL_FACTOR_WEIGHTS["debt_to_equity"]),
         ("pe_ratio", "Trailing P/E Ratio", "fundamental", pe, fund_factors["pe"], FUNDAMENTAL_FACTOR_WEIGHTS["pe"]),
         ("promoter_pledge", "Promoter Pledge %", "fundamental", promoter_pledge, fund_factors["promoter_pledge"], FUNDAMENTAL_FACTOR_WEIGHTS["promoter_pledge"]),

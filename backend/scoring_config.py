@@ -21,9 +21,10 @@ TECHNICAL_FACTOR_WEIGHTS: Dict[str, float] = {
 }
 
 FUNDAMENTAL_FACTOR_WEIGHTS: Dict[str, float] = {
-    "roe": 0.30,
-    "debt_to_equity": 0.30,
-    "pe": 0.25,
+    "roe": 0.20,
+    "roce_pct": 0.20,
+    "debt_to_equity": 0.25,
+    "pe": 0.20,
     "promoter_pledge": 0.15,
 }
 
@@ -80,6 +81,15 @@ FACTOR_THRESHOLDS: Dict[str, Dict[str, float]] = {
         "mid_cutoff": 12.0,
         "mid_score": 70.0,
         "low_cutoff": 5.0,
+        "low_score": 50.0,
+        "weak_score": 25.0,
+    },
+    "roce_pct": {
+        "high_cutoff": 20.0,
+        "high_score": 85.0,
+        "mid_cutoff": 14.0,
+        "mid_score": 70.0,
+        "low_cutoff": 8.0,
         "low_score": 50.0,
         "weak_score": 25.0,
     },
@@ -188,6 +198,13 @@ PEER_COMPARISON_CONFIG: Dict[str, int] = {
     "max_peers": 5,
 }
 
+# Verified renamed / demerged NSE ticker fallbacks (verified via DalalOS /reports/{symbol})
+SYMBOL_ALIASES: Dict[str, str] = {
+    "ZOMATO": "ETERNAL",
+    "TATAMOTORS": "TMPV",
+}
+ALIAS_CACHE_TTL_SECONDS: int = 30 * 24 * 3600  # 30 days
+
 
 def get_scoring_config_snapshot() -> Dict[str, object]:
     """Serializable view of scoring config for /api/methodology."""
@@ -206,4 +223,5 @@ def get_scoring_config_snapshot() -> Dict[str, object]:
         "setup_classification_thresholds": SETUP_CLASSIFICATION_THRESHOLDS,
         "backtest_defaults": BACKTEST_DEFAULTS,
         "risk_flag_thresholds": RISK_FLAG_THRESHOLDS,
+        "symbol_aliases": SYMBOL_ALIASES,
     }

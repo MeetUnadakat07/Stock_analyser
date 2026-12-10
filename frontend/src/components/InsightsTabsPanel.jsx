@@ -113,7 +113,7 @@ export default function InsightsTabsPanel({
                       </span>
                     ) : (
                       <span>
-                        <UnavailableValue /> — {asOfMap.pcr?.note || 'Upstox token not configured.'}
+                        <UnavailableValue /> — {asOfMap.pcr?.note || 'No derivatives provider configured.'}
                       </span>
                     )}
                   </li>
@@ -232,18 +232,20 @@ export default function InsightsTabsPanel({
                   <li>
                     <strong className="text-white">Promoter Holding %:</strong>{' '}
                     {fund.promoter_holding_pct !== null && fund.promoter_holding_pct !== undefined
-                      ? `${fund.promoter_holding_pct}% (As of: ${formatAsOf(asOfMap.promoter_holding_pct)})`
+                      ? `${fund.promoter_holding_pct}% (As of: ${formatAsOf(asOfMap.promoter_holding_pct)} · ${asOfMap.promoter_holding_pct?.source || 'feed'})`
                       : <UnavailableValue label={`Data unavailable — ${asOfMap.promoter_holding_pct?.note || 'Unavailable'}`} />}
                   </li>
                   <li>
                     <strong className="text-white">Promoter Pledge %:</strong>{' '}
                     {fund.promoter_pledge_pct !== null && fund.promoter_pledge_pct !== undefined
-                      ? `${fund.promoter_pledge_pct}% (As of: ${formatAsOf(asOfMap.promoter_pledge_pct)})`
+                      ? `${fund.promoter_pledge_pct}% (As of: ${formatAsOf(asOfMap.promoter_pledge_pct)} · ${asOfMap.promoter_pledge_pct?.source || 'feed'})`
                       : <UnavailableValue label={`Data unavailable — ${asOfMap.promoter_pledge_pct?.note || 'Unavailable'}`} />}
                   </li>
                   <li>
                     <strong className="text-white">ROCE %:</strong>{' '}
-                    <UnavailableValue label={`Data unavailable — ${asOfMap.roce_pct?.note || 'Proxy disabled.'}`} />
+                    {fund.roce_pct !== null && fund.roce_pct !== undefined
+                      ? `${fund.roce_pct}% (As of: ${formatAsOf(asOfMap.roce_pct)} · ${asOfMap.roce_pct?.source || 'dalalos'})`
+                      : <UnavailableValue label={`Data unavailable — ${asOfMap.roce_pct?.note || 'Unavailable'}`} />}
                   </li>
                 </ul>
               </div>

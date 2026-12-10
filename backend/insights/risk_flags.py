@@ -34,7 +34,7 @@ def evaluate_risk_flags(
                 "status": "UNAVAILABLE",
                 "triggered": False,
                 "value": None,
-                "detail": "Promoter pledge % unavailable (requires SEBI Reg-31 feed).",
+                "detail": "Promoter pledge % unavailable (set DALALOS_API_KEY or supply OFFICIAL_FEED_DIR/shareholding.json).",
             }
         )
     elif promoter_pledge_pct > t["high_pledge_high_pct"]:

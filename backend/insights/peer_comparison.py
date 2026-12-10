@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional
 
 from backend.backtest.universe import load_nifty500_constituents
 from backend.providers.base import FundamentalsProvider
+from backend.providers.dalalos_provider import DalalOSClient, _to_float
+from backend.providers.indian_feeds import CompositeFundamentalsProvider
 from backend.scoring_config import PEER_COMPARISON_CONFIG
 
 logger = logging.getLogger(__name__)
@@ -78,11 +80,87 @@ def compute_peer_comparison(
     fallback_sector: Optional[str] = None,
     max_peers: int = int(PEER_COMPARISON_CONFIG["max_peers"]),
     constituents: Optional[List[Dict[str, str]]] = None,
+    dalalos_client: Optional[DalalOSClient] = None,
 ) -> Dict[str, Any]:
     """
     Fetch real fundamentals for same-industry peers and compute relative
     valuation (P/E, P/B) and profitability (ROE %, ROCE % when available).
+
+    When dalalos_client is configured, uses ONE cached GET /stocks/{q}/peers call
+    (never calling DalalOS per peer in a loop). Falls back to Nifty 500 + provider loop
+    if DalalOS is unconfigured or returns no peers.
     """
+    clean = ticker.strip().upper().replace(".NS", "").replace(".BO", "")
+    stock_pe = stock_fundamentals.get("pe_ratio")
+    stock_pb = stock_fundamentals.get("pb_ratio")
+    stock_roe = stock_fundamentals.get("roe_pct")
+    stock_roce = stock_fundamentals.get("roce_pct")
+
+    if dalalos_client is not None and dalalos_client.is_configured:
+        env = dalalos_client.fetch_peers(clean)
+        data = env.get("data")
+        if env.get("status") == "success" and isinstance(data, dict):
+            raw_peers = data.get("peers") or []
+            peer_as_of = env.get("as_of") or env.get("cached_at")
+            dal_rows: List[Dict[str, Any]] = []
+            for row in raw_peers:
+                if not isinstance(row, dict):
+                    continue
+                sym = (row.get("nse_symbol") or "").strip().upper()
+                if row.get("is_query") is True or (sym and sym == clean):
+                    continue
+                if not sym:
+                    continue
+                pe_v = _to_float(row.get("pe"))
+                pb_v = _to_float(row.get("pb"))
+                roe_frac = _to_float(row.get("roe"))
+                roce_frac = _to_float(row.get("roce"))
+                dal_rows.append(
+                    {
+                        "symbol": sym,
+                        "yf_symbol": f"{sym}.NS",
+                        "company_name": row.get("name") or sym,
+                        "pe_ratio": round(pe_v, 2) if pe_v is not None else None,
+                        "pb_ratio": round(pb_v, 2) if pb_v is not None else None,
+                        "roe_pct": round(roe_frac * 100.0, 2) if roe_frac is not None else None,
+                        "roce_pct": round(roce_frac * 100.0, 2) if roce_frac is not None else None,
+                        "as_of": peer_as_of,
+                    }
+                )
+                if len(dal_rows) >= max_peers:
+                    break
+
+            if dal_rows:
+                med_pe = _median_or_none([r["pe_ratio"] for r in dal_rows])
+                med_pb = _median_or_none([r["pb_ratio"] for r in dal_rows])
+                med_roe = _median_or_none([r["roe_pct"] for r in dal_rows])
+                med_roce = _median_or_none([r["roce_pct"] for r in dal_rows])
+                roce_note = (
+                    "ROCE % unavailable for this peer group."
+                    if (stock_roce is None and med_roce is None)
+                    else None
+                )
+                return {
+                    "industry": data.get("grain_value") or fallback_sector,
+                    "source": "dalalos",
+                    "status": "ok",
+                    "note": roce_note,
+                    "peers_count": len(dal_rows),
+                    "peers": dal_rows,
+                    "medians": {
+                        "pe_ratio": med_pe,
+                        "pb_ratio": med_pb,
+                        "roe_pct": med_roe,
+                        "roce_pct": med_roce,
+                    },
+                    "relative": {
+                        "pe_vs_peer_pct": _rel_pct_diff(stock_pe, med_pe),
+                        "pb_vs_peer_pct": _rel_pct_diff(stock_pb, med_pb),
+                        "roe_vs_peer_diff_pts": _abs_diff(stock_roe, med_roe),
+                        "roce_vs_peer_diff_pts": _abs_diff(stock_roce, med_roce),
+                    },
+                }
+
     match = find_industry_peers(
         ticker=ticker,
         fallback_sector=fallback_sector,
@@ -115,7 +193,11 @@ def compute_peer_comparison(
     peer_rows: List[Dict[str, Any]] = []
     for p in peer_defs:
         try:
-            f_res = fundamentals_provider.fetch_fundamentals(p["yf_symbol"])
+            # Never call DalalOS per peer in a loop when falling back to Nifty 500
+            if isinstance(fundamentals_provider, CompositeFundamentalsProvider):
+                f_res = fundamentals_provider.fetch_fundamentals(p["yf_symbol"], include_dalalos=False)
+            else:
+                f_res = fundamentals_provider.fetch_fundamentals(p["yf_symbol"])
             fields = f_res.fields
             pe = fields["pe_ratio"].value if "pe_ratio" in fields else None
             pb = fields["pb_ratio"].value if "pb_ratio" in fields else None
@@ -142,13 +224,8 @@ def compute_peer_comparison(
     med_roe = _median_or_none([r["roe_pct"] for r in peer_rows])
     med_roce = _median_or_none([r["roce_pct"] for r in peer_rows])
 
-    stock_pe = stock_fundamentals.get("pe_ratio")
-    stock_pb = stock_fundamentals.get("pb_ratio")
-    stock_roe = stock_fundamentals.get("roe_pct")
-    stock_roce = stock_fundamentals.get("roce_pct")
-
     roce_note = (
-        "ROCE % is unavailable from Yahoo Finance for this peer group (proxy disabled)."
+        "ROCE % is unavailable for this peer group (set DALALOS_API_KEY to populate Indian peer ROCE)."
         if (stock_roce is None and med_roce is None)
         else None
     )

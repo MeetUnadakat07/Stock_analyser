@@ -2,7 +2,7 @@
 Stock Intelligence Orchestrator: Pluggable Providers, Per-Field 'As Of' Metadata & Persistence.
 """
 import math
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from backend.db.repository import SnapshotRepository
@@ -19,6 +19,11 @@ from backend.providers.base import (
     FundamentalsResult,
     PriceProvider,
     PriceSeriesResult,
+)
+from backend.providers.dalalos_provider import (
+    DalalOSClient,
+    DalalOSDerivativesProvider,
+    DalalOSFundamentalsProvider,
 )
 from backend.providers.indian_feeds import (
     CompositeDerivativesProvider,
@@ -46,7 +51,7 @@ from backend.quant_engine import (
     detect_order_blocks,
     detect_rsi_divergence,
 )
-from backend.scoring_config import INDICATOR_PARAMS
+from backend.scoring_config import ALIAS_CACHE_TTL_SECONDS, INDICATOR_PARAMS, SYMBOL_ALIASES
 
 DISCLAIMER_TEXT = (
     "For educational and informational purposes only. Not SEBI-registered investment "
@@ -103,6 +108,8 @@ def build_analysis_payload(
     deriv_res: DerivativesResult,
     peer_comparison: Optional[Dict[str, Any]] = None,
     explainer: Optional[GroundedGroqExplainer] = None,
+    extra_notes: Optional[List[str]] = None,
+    resolution_note: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Assemble complete analysis payload from provider results without substituting
@@ -241,6 +248,7 @@ def build_analysis_payload(
         macd_hist=curr_hist,
         pe=pe,
         roe=roe_pct,
+        roce=roce_pct,
         debt_to_equity=debt_equity,
         promoter_pledge=promoter_pledge_pct,
         pcr=pcr,
@@ -382,8 +390,10 @@ def build_analysis_payload(
             "delivery_pct": delivery_pct,
             "india_vix": india_vix,
             "statuses": deriv_statuses,
-            "notes": deriv_res.source_notes + fund_res.source_notes,
+            "notes": list(extra_notes or []) + deriv_res.source_notes + fund_res.source_notes,
         },
+        "notes": list(extra_notes or []) + deriv_res.source_notes + fund_res.source_notes,
+        "resolution_note": resolution_note,
         "peer_comparison": peer_comparison or {
             "industry": fund_res.sector,
             "status": "unavailable",
@@ -502,9 +512,11 @@ class StockIntelligenceService:
         derivatives_provider: Optional[DerivativesProvider] = None,
         repository: Optional[SnapshotRepository] = None,
         cache: Optional[CacheBackend] = None,
+        dalalos_client: Optional[DalalOSClient] = None,
     ):
         self.cache = cache or create_cache_backend()
         yf_limiter = TokenBucketRateLimiter(rate_per_second=2.0, capacity=6)
+        self.dalalos_client = dalalos_client or DalalOSClient(cache=self.cache)
 
         self.price_provider = price_provider or YFinancePriceProvider(
             cache=self.cache, rate_limiter=yf_limiter, ttl_seconds=300
@@ -514,6 +526,7 @@ class StockIntelligenceService:
                 cache=self.cache, rate_limiter=yf_limiter, ttl_seconds=3600
             ),
             shareholding_provider=OfficialNseFileProvider(),
+            dalalos_provider=DalalOSFundamentalsProvider(client=self.dalalos_client),
         )
         self.derivatives_provider = derivatives_provider or CompositeDerivativesProvider(
             vix_provider=YFinanceIndiaVixProvider(
@@ -521,9 +534,49 @@ class StockIntelligenceService:
             ),
             pcr_provider=UpstoxDerivativesProvider(cache=self.cache, ttl_seconds=300),
             delivery_provider=OfficialNseFileProvider(),
+            dalalos_provider=DalalOSDerivativesProvider(client=self.dalalos_client),
         )
         self.repository = repository or SnapshotRepository()
         self.explainer = GroundedGroqExplainer()
+
+    def _resolve_empty_price_ticker(self, clean_ticker: str) -> Optional[str]:
+        """
+        Resolve a renamed / demerged ticker when Yahoo price fetch returns empty.
+        Checks 30-day cached resolution, then ONE DalalOS GET /search?q=<symbol>,
+        then static SYMBOL_ALIASES fallback. Never trusts alias map blindly over DalalOS.
+        """
+        if clean_ticker.endswith(".NS") or clean_ticker.endswith(".BO"):
+            base_in, suffix = clean_ticker.rsplit(".", 1)
+            suffix = f".{suffix}"
+        else:
+            base_in, suffix = clean_ticker, ""
+
+        alias_cache_key = f"symbol_resolution:v1:{base_in}"
+        cached_res = self.cache.get(alias_cache_key)
+        if cached_res is not None:
+            resolved_base = (cached_res[0] or {}).get("resolved_symbol")
+            if resolved_base and resolved_base != base_in:
+                return f"{resolved_base}{suffix}"
+
+        resolved_base: Optional[str] = None
+        if self.dalalos_client is not None and self.dalalos_client.is_configured:
+            found = self.dalalos_client.resolve_symbol(base_in)
+            if found and found.get("resolved_symbol") and found["resolved_symbol"] != base_in:
+                resolved_base = found["resolved_symbol"]
+
+        if not resolved_base:
+            alias_target = SYMBOL_ALIASES.get(base_in)
+            if alias_target and alias_target != base_in:
+                resolved_base = alias_target
+
+        if resolved_base:
+            self.cache.set(
+                alias_cache_key,
+                {"resolved_symbol": resolved_base},
+                ttl_seconds=ALIAS_CACHE_TTL_SECONDS,
+            )
+            return f"{resolved_base}{suffix}"
+        return None
 
     def analyze_stock(
         self,
@@ -535,7 +588,23 @@ class StockIntelligenceService:
         if not clean_ticker:
             raise ValueError("Ticker symbol cannot be empty.")
 
-        price_res = self.price_provider.fetch_ohlcv(clean_ticker, period="1y", interval="1d")
+        extra_notes: List[str] = []
+        resolution_note: Optional[str] = None
+        analysis_ticker = clean_ticker
+
+        try:
+            price_res = self.price_provider.fetch_ohlcv(clean_ticker, period="1y", interval="1d")
+        except ValueError:
+            retry_ticker = self._resolve_empty_price_ticker(clean_ticker)
+            if not retry_ticker:
+                raise
+            price_res = self.price_provider.fetch_ohlcv(retry_ticker, period="1y", interval="1d")
+            orig_base = clean_ticker.rsplit(".", 1)[0] if clean_ticker.endswith((".NS", ".BO")) else clean_ticker
+            new_base = retry_ticker.rsplit(".", 1)[0] if retry_ticker.endswith((".NS", ".BO")) else retry_ticker
+            analysis_ticker = new_base
+            resolution_note = f"Resolved {orig_base} -> {new_base}"
+            extra_notes.append(resolution_note)
+
         fund_res = self.fundamentals_provider.fetch_fundamentals(price_res.symbol)
         deriv_res = self.derivatives_provider.fetch_derivatives_and_flows(price_res.symbol)
 
@@ -546,10 +615,11 @@ class StockIntelligenceService:
                 for k in ("pe_ratio", "pb_ratio", "roe_pct", "roce_pct")
             }
             peer_comp = compute_peer_comparison(
-                ticker=clean_ticker,
+                ticker=analysis_ticker,
                 stock_fundamentals=stock_fund_vals,
                 fundamentals_provider=self.fundamentals_provider,
                 fallback_sector=fund_res.sector,
+                dalalos_client=self.dalalos_client,
             )
 
         payload = build_analysis_payload(
@@ -559,9 +629,17 @@ class StockIntelligenceService:
             deriv_res,
             peer_comparison=peer_comp,
             explainer=self.explainer,
+            extra_notes=extra_notes,
+            resolution_note=resolution_note,
         )
 
-        if persist and self.repository is not None:
+        # Never persist/poison saved snapshots when a transient DalalOS rate-limit skip occurred
+        rate_limited_skip = any(
+            str((meta or {}).get("note") or "").startswith(("rate_limited_local", "rate_limited_remote"))
+            for meta in (payload.get("data_as_of") or {}).values()
+        )
+
+        if persist and self.repository is not None and not rate_limited_skip:
             inputs_record = {
                 "cmp": payload["cmp"],
                 "technicals": payload["technicals"],

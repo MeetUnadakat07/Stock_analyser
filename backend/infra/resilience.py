@@ -40,9 +40,10 @@ class TokenBucketRateLimiter:
 
     def acquire(self, tokens: float = 1.0, max_wait: Optional[float] = 5.0) -> bool:
         """
-        Acquire tokens, sleeping if necessary up to max_wait seconds.
-        Returns True if acquired, False if max_wait would be exceeded.
+        Acquire tokens, blocking up to max_wait total seconds if necessary.
+        Returns True if acquired, False if max_wait would be exceeded or reached.
         """
+        deadline = (self._clock() + max_wait) if max_wait is not None else None
         while True:
             wait_needed = 0.0
             with self._lock:
@@ -57,8 +58,10 @@ class TokenBucketRateLimiter:
 
                 deficit = tokens - self._tokens
                 wait_needed = deficit / self.rate
-                if max_wait is not None and wait_needed > max_wait:
-                    return False
+                if deadline is not None:
+                    remaining = deadline - now
+                    if remaining <= 0 or wait_needed > remaining:
+                        return False
 
             self._sleep(wait_needed)
 
