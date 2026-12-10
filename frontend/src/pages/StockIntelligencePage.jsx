@@ -125,20 +125,7 @@ Note: Educational reference levels only. Not investment advice.`;
   return (
     <div className="max-w-350 mx-auto px-3 sm:px-5 py-5 flex flex-col gap-5">
       {/* Visible Educational Disclaimer */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100 flex flex-wrap items-center justify-between gap-3">
-        <span>
-          <strong>Educational Tool Only:</strong> Setup scores and reference levels are derived purely
-          from historical price action and available public ratios. Not SEBI-registered financial advice.
-          No probability or win rate is claimed.
-        </span>
-        <button
-          type="button"
-          onClick={() => setActiveTab('methodology')}
-          className="no-print rounded-full border border-amber-400/40 bg-[#181826] px-3 py-1 text-xs font-bold text-amber-200 hover:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
-        >
-          Methodology &amp; Limitations
-        </button>
-      </div>
+      
 
       <div className="no-print">
         <SearchBar
